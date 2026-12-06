@@ -107,6 +107,7 @@ if (!isset($_SESSION['user_id'])) {
 let html5QrCode = null;
 let cameraId = null;
 let historial = [];
+let busquedaEnCurso = false;
 
 // ============================================
 // FUNCIÓN PRINCIPAL PARA INICIAR CÁMARA
@@ -239,11 +240,32 @@ function buscarPorCodigo(codigo = null) {
     if (!codigo) {
         codigo = document.getElementById('codigo_manual').value;
     }
+
+    codigo = codigo.trim();
+    let equipoId = null;
+
+    try {
+        const urlEscaneada = new URL(codigo);
+        const codigoUrl = urlEscaneada.searchParams.get('codigo');
+        const idUrl = urlEscaneada.searchParams.get('id');
+
+        if (codigoUrl) {
+            codigo = codigoUrl.trim();
+        } else if (idUrl && /^\d+$/.test(idUrl)) {
+            equipoId = idUrl;
+            codigo = idUrl;
+        }
+    } catch (error) {
+        // El valor escaneado es un código, no una URL.
+    }
     
     if (!codigo || codigo.length < 3) {
         Swal.fire('Atención', 'Ingrese un código válido', 'warning');
         return;
     }
+
+    if (busquedaEnCurso) return;
+    busquedaEnCurso = true;
     
     // Limpiar el código (eliminar espacios)
     codigo = codigo.trim();
@@ -255,7 +277,9 @@ function buscarPorCodigo(codigo = null) {
         didOpen: () => Swal.showLoading()
     });
     
-    fetch(`/Inventario-Tesa-Cardex/api/buscar_producto.php?codigo=${encodeURIComponent(codigo)}`)
+    const parametros = new URLSearchParams(equipoId ? { id: equipoId } : { codigo });
+
+    fetch(`/Inventario-Tesa-Cardex/api/buscar_producto.php?${parametros.toString()}`)
         .then(response => response.json())
         .then(data => {
             Swal.close();
@@ -391,6 +415,9 @@ function buscarPorCodigo(codigo = null) {
             Swal.close();
             console.error('Error:', error);
             Swal.fire('Error', 'Error de conexión con el servidor', 'error');
+        })
+        .finally(() => {
+            busquedaEnCurso = false;
         });
 }
 
@@ -429,6 +456,12 @@ function guardarEnHistorial(codigo, equipo) {
 // ============================================
 window.onload = function() {
     iniciarCamara();
+
+    const parametros = new URLSearchParams(window.location.search);
+    if (parametros.has('codigo') || parametros.has('id')) {
+        document.getElementById('codigo_manual').value = parametros.get('codigo') || parametros.get('id');
+        buscarPorCodigo(window.location.href);
+    }
 };
 
 // ============================================

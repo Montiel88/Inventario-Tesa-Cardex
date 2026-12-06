@@ -9,6 +9,7 @@ if (!isset($_SESSION['user_id'])) {
 $es_admin = ($_SESSION['user_rol'] == 1);
 
 require_once '../../config/database.php';
+require_once '../../config/app.php';
 include '../../includes/header.php';
 
 if (!isset($_GET['id'])) {
@@ -288,7 +289,7 @@ $componentes = $conn->query($sql_componentes);
 
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <script>
-const baseUrl = window.location.origin + '/Inventario-Tesa-Cardex';
+const baseUrl = <?php echo json_encode(APP_BASE_URL); ?>;
 
 function generarQR(id) {
     document.getElementById('qrModal').style.display = 'flex';

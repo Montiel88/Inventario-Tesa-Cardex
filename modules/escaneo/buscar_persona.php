@@ -1,5 +1,6 @@
 <?php
 session_start();
+require_once '../../config/app.php';
 if (!isset($_SESSION['user_id'])) {
     header('Location: /Inventario-Tesa-Cardex/login.php');
     exit();
@@ -144,7 +145,7 @@ function buscarPersona() {
 }
 
 function verPersona(id) {
-    window.location.href = `http://localhost/Inventario-Tesa-Cardex/modules/personas/ver.php?id=${id}`;
+    window.location.href = <?php echo json_encode(APP_BASE_URL); ?> + `/modules/personas/ver.php?id=${id}`;
 }
 
 // Iniciar escáner automáticamente

@@ -1,5 +1,6 @@
 <?php
 require_once '../config/database.php';
+require_once '../config/app.php';
 
 // Verificar que se proporcionó un ID de persona
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
@@ -32,10 +33,7 @@ while ($row = $result_equipos->fetch_assoc()) {
     $equipos[] = $row;
 }
 
-// Construir la URL que se codificará en el QR
-// Esta URL apunta a una página que mostrará los equipos de la persona
-$url_base = (isset($_SERVER['HTTPS']) ? 'https://' : 'http://') . $_SERVER['HTTP_HOST'];
-$url_destino = $url_base . '/Inventario-Tesa-Cardex/modules/personas/ver_equipos_qr.php?id=' . $persona_id;
+$url_destino = APP_BASE_URL . '/modules/personas/ver_equipos_qr.php?id=' . $persona_id;
 
 // Redirigir a la librería de generación de QR
 require_once '../vendor/autoload.php';

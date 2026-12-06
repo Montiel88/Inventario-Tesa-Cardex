@@ -62,6 +62,11 @@ Permite administrar:
    ```
    http://localhost/Inventario-Tesa-Cardex/
    ```
+   Para abrirlo desde un celular Android conectado a la misma red Wi-Fi que el servidor, usa HTTPS:
+   ```
+   https://192.168.100.3/Inventario-Tesa-Cardex/
+   ```
+   La primera vez, descarga `http://192.168.100.3/tesa-home-lan-ca.crt` en el celular e instala el certificado como certificado de CA desde los ajustes de seguridad de Android. Después abre la dirección HTTPS, acepta el permiso de cámara y mantén Apache encendido; el firewall del servidor debe permitir los puertos 80 y 443.
 
 ---
 

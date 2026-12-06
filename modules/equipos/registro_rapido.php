@@ -32,6 +32,10 @@ include '../../includes/header.php';
                         <button class="btn btn-sm btn-info" onclick="cambiarCamara()" id="btnCambiar" style="display:none;">
                             <i class="fas fa-sync me-1"></i>Cambiar Cámara
                         </button>
+                        <button class="btn btn-sm btn-warning" onclick="document.getElementById('capturaCodigo').click()" id="btnCapturar" style="display:none;">
+                            <i class="fas fa-camera me-1"></i>Tomar foto de etiqueta
+                        </button>
+                        <input type="file" id="capturaCodigo" accept="image/*" capture="environment" style="display:none;">
                     </div>
                     
                     <!-- Contenedor del escáner -->
@@ -133,6 +137,35 @@ include '../../includes/header.php';
 let html5QrCode = null;
 let cameraId = null;
 let escaneando = false;
+const formatosEscaneo = [
+    Html5QrcodeSupportedFormats.QR_CODE,
+    Html5QrcodeSupportedFormats.CODE_128,
+    Html5QrcodeSupportedFormats.CODE_39,
+    Html5QrcodeSupportedFormats.EAN_13,
+    Html5QrcodeSupportedFormats.EAN_8
+];
+
+function mostrarAlternativaFoto(mensaje) {
+    document.getElementById('btnCapturar').style.display = 'inline-block';
+    Swal.fire('Cámara en vivo no disponible', mensaje, 'warning');
+}
+
+function registrarCodigoEscaneado(codigo) {
+    document.getElementById('codigo_barras').value = codigo;
+    document.getElementById('hidden_codigo').value = codigo;
+    document.getElementById('numero_serie').value = codigo;
+
+    Swal.fire({
+        icon: 'success',
+        title: '¡Código detectado!',
+        text: codigo,
+        timer: 1500,
+        showConfirmButton: false
+    });
+
+    if (navigator.vibrate) navigator.vibrate(100);
+    if (escaneando) detenerEscaneo();
+}
 
 // ============================================
 // INICIAR ESCANEO
@@ -141,9 +174,11 @@ function iniciarEscaneo() {
     const reader = document.getElementById('reader');
     reader.innerHTML = ''; // Limpiar contenedor
     
-    // Verificar soporte
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        Swal.fire('Error', 'Tu navegador no soporta acceso a cámara', 'error');
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        const mensaje = !window.isSecureContext
+            ? 'La cámara en vivo requiere HTTPS. Puedes escanear tomando una foto de la etiqueta.'
+            : 'El navegador no ofrece acceso a la cámara en vivo. Puedes escanear tomando una foto de la etiqueta.';
+        mostrarAlternativaFoto(mensaje);
         return;
     }
     
@@ -164,41 +199,19 @@ function iniciarEscaneo() {
                 d.label.toLowerCase().includes('environment')
             )?.id || devices[0].id;
             
-            html5QrCode = new Html5Qrcode("reader");
+            html5QrCode = new Html5Qrcode("reader", { formatsToSupport: formatosEscaneo });
             
             const config = {
                 fps: 10,
                 qrbox: { width: 250, height: 250 },
-                formatsToSupport: [
-                    Html5QrcodeSupportedFormats.QR_CODE,
-                    Html5QrcodeSupportedFormats.CODE_128,
-                    Html5QrcodeSupportedFormats.CODE_39,
-                    Html5QrcodeSupportedFormats.EAN_13,
-                    Html5QrcodeSupportedFormats.EAN_8
-                ]
+                formatsToSupport: formatosEscaneo
             };
             
             html5QrCode.start(
                 cameraId,
                 config,
                 (decodedText) => {
-                    // Código escaneado exitosamente
-                    document.getElementById('codigo_barras').value = decodedText;
-                    document.getElementById('hidden_codigo').value = decodedText;
-                    
-                    Swal.fire({
-                        icon: 'success',
-                        title: '¡Código detectado!',
-                        text: decodedText,
-                        timer: 1500,
-                        showConfirmButton: false
-                    });
-                    
-                    // Vibrar en móviles
-                    if (navigator.vibrate) navigator.vibrate(100);
-                    
-                    // Detener escáner automáticamente
-                    detenerEscaneo();
+                    registrarCodigoEscaneado(decodedText);
                 },
                 (errorMessage) => {
                     // Error al escanear (normal)
@@ -210,15 +223,36 @@ function iniciarEscaneo() {
                 document.getElementById('btnDetener').style.display = 'inline-block';
                 document.getElementById('btnCambiar').style.display = 'inline-block';
             }).catch((error) => {
-                Swal.fire('Error', 'No se pudo iniciar la cámara: ' + error, 'error');
+                console.error('Error al iniciar cámara:', error);
+                mostrarAlternativaFoto('No se pudo iniciar la cámara en vivo. Puedes escanear tomando una foto de la etiqueta.');
             });
         } else {
-            Swal.fire('Error', 'No se encontraron cámaras disponibles', 'error');
+            mostrarAlternativaFoto('No se encontraron cámaras disponibles. Puedes escanear tomando una foto de la etiqueta.');
         }
     }).catch(error => {
-        Swal.fire('Error', 'Error al acceder a cámaras: ' + error, 'error');
+        console.error('Error al acceder a cámaras:', error);
+        mostrarAlternativaFoto('No se pudo acceder a la cámara en vivo. Puedes escanear tomando una foto de la etiqueta.');
     });
 }
+
+document.getElementById('capturaCodigo').addEventListener('change', function() {
+    const archivo = this.files && this.files[0];
+    if (!archivo) return;
+
+    if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode('reader', { formatsToSupport: formatosEscaneo });
+    }
+
+    html5QrCode.scanFile(archivo, false)
+        .then(registrarCodigoEscaneado)
+        .catch(error => {
+            console.error('Error al leer la foto de la etiqueta:', error);
+            Swal.fire('No se pudo leer la etiqueta', 'Toma otra foto con buena luz y enfoca el código completo.', 'warning');
+        })
+        .finally(() => {
+            this.value = '';
+        });
+});
 
 // ============================================
 // DETENER ESCANEO
@@ -273,6 +307,10 @@ function copiarCodigo() {
 // LIMPIAR CÓDIGO
 // ============================================
 function limpiarCodigo() {
+    const codigo = document.getElementById('hidden_codigo').value;
+    const numeroSerie = document.getElementById('numero_serie');
+    if (numeroSerie.value === codigo) numeroSerie.value = '';
+
     document.getElementById('codigo_barras').value = '';
     document.getElementById('hidden_codigo').value = '';
 }
@@ -384,6 +422,7 @@ document.getElementById('codigo_barras').addEventListener('dblclick', function()
         if (result.isConfirmed && result.value) {
             document.getElementById('codigo_barras').value = result.value;
             document.getElementById('hidden_codigo').value = result.value;
+            document.getElementById('numero_serie').value = result.value;
         }
     });
 });

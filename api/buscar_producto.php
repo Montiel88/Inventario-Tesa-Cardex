@@ -2,14 +2,15 @@
 header('Content-Type: application/json');
 require_once '../config/database.php';
 
-if (!isset($_GET['codigo'])) {
+if (!isset($_GET['codigo']) && !isset($_GET['id'])) {
     echo json_encode(['success' => false, 'mensaje' => 'Código no proporcionado']);
     exit;
 }
 
-$codigo = $conn->real_escape_string($_GET['codigo']);
+$id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
+$codigo = $conn->real_escape_string(trim($_GET['codigo'] ?? ''));
 
-// Buscar el equipo por código de barras
+// Buscar el equipo por su ID o código de barras
 $sql = "SELECT e.*, 
                a.persona_id, 
                p.nombres as persona_nombre,
@@ -18,7 +19,9 @@ $sql = "SELECT e.*,
         FROM equipos e
         LEFT JOIN asignaciones a ON e.id = a.equipo_id AND a.fecha_devolucion IS NULL
         LEFT JOIN personas p ON a.persona_id = p.id
-        WHERE e.codigo_barras = '$codigo'";
+        WHERE " . ($id !== false && $id !== null && $id > 0
+            ? 'e.id = ' . (int) $id
+            : "e.codigo_barras = '$codigo'");
 
 $result = $conn->query($sql);
 

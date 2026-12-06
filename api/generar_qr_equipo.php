@@ -1,5 +1,6 @@
 <?php
 require_once '../config/database.php';
+require_once '../config/app.php';
 
 // Verificar que se proporcionó un ID de equipo
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
@@ -41,9 +42,7 @@ $datos_qr = [
 // Convertir a JSON
 $json_datos = json_encode($datos_qr, JSON_UNESCAPED_UNICODE);
 
-// Construir URL alternativa (para compatibilidad)
-$url_base = (isset($_SERVER['HTTPS']) ? 'https://' : 'http://') . $_SERVER['HTTP_HOST'];
-$url_destino = $url_base . '/Inventario-Tesa-Cardex/modules/escaneo/verificar.php?codigo=' . $equipo['codigo_barras'];
+$url_destino = APP_BASE_URL . '/modules/escaneo/verificar.php?codigo=' . urlencode($equipo['codigo_barras']);
 
 // Redirigir a la librería de generación de QR
 require_once '../vendor/autoload.php';

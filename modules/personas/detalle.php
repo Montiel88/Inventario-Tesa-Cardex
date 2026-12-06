@@ -17,6 +17,7 @@ if (!isset($_SESSION['user_id'])) {
 $es_admin = ($_SESSION['user_rol'] == 1);
 
 require_once '../../config/database.php';
+require_once '../../config/app.php';
 include '../../includes/header.php';
 
 if (!isset($_GET['id'])) {
@@ -137,12 +138,6 @@ $sql_incidencias = "SELECT i.*, e.tipo_equipo, e.codigo_barras
                     LIMIT 5";
 $incidencias = $conn->query($sql_incidencias);
 
-// ============================================
-// URL BASE DINÁMICA PARA EL CÓDIGO QR
-// ============================================
-$protocolo = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http';
-$host = $_SERVER['HTTP_HOST'];
-$base_url_publica = $protocolo . '://' . $host . '/Inventario-Tesa-Cardex';
 ?>
 
 <style>
@@ -775,7 +770,7 @@ function generarQR(id) {
     container.innerHTML = '';
     
     // Usar la misma lógica que en otras partes para generar el canvas
-    const url = '<?php echo $base_url_publica; ?>/modules/personas/ver_equipos_qr.php?id=' + id;
+    const url = <?php echo json_encode(APP_BASE_URL); ?> + '/modules/personas/ver_equipos_qr.php?id=' + id;
     
     // Crear el canvas manualmente si es necesario o usar librería si está cargada
     // Asumiendo que usas qrious o similar cargado globalmente

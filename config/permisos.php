@@ -6,7 +6,7 @@
 
 function verificarSesion() {
     if (!isset($_SESSION['user_id'])) {
-        header('Location: login.php');
+        header('Location: /Inventario-Tesa-Cardex/login.php');
         exit();
     }
 }
@@ -22,7 +22,7 @@ function esLector() {
 function requiereAdmin() {
     verificarSesion();
     if (!esAdmin()) {
-        header('Location: modules/dashboard.php?error=permisos');
+        header('Location: /Inventario-Tesa-Cardex/modules/dashboard.php?error=permisos');
         exit();
     }
 }
