@@ -117,14 +117,14 @@ if ($result_elim) {
                                     <?php while($row = $result->fetch_assoc()): ?>
                                     <tr>
                                         <?php if ($es_admin): ?>
-                                            <td data-label="CÉDULA"><?php echo htmlspecialchars($row['cedula']); ?></td>
+                                            <td data-label="CÉDULA"><?php echo htmlspecialchars($row['cedula'] ?? 'Sin cédula'); ?></td>
                                         <?php endif; ?>
                                         <td data-label="NOMBRE"><?php echo htmlspecialchars($row['nombres']); ?></td>
-                                        <td data-label="EMAIL"><?php echo htmlspecialchars($row['correo']); ?></td>
+                                        <td data-label="EMAIL"><?php echo htmlspecialchars($row['correo'] ?? ''); ?></td>
                                         <?php if ($es_admin): ?>
-                                            <td data-label="TELÉFONO"><?php echo htmlspecialchars($row['telefono']); ?></td>
+                                            <td data-label="TELÉFONO"><?php echo htmlspecialchars($row['telefono'] ?? ''); ?></td>
                                         <?php endif; ?>
-                                        <td data-label="CARGO"><?php echo htmlspecialchars($row['cargo']); ?></td>
+                                        <td data-label="CARGO"><?php echo htmlspecialchars($row['cargo'] ?? ''); ?></td>
                                         <td data-label="ACCIONES" class="text-center">
                                             <?php if ($es_admin): ?>
                                                 <!-- ADMIN: Ve todos los botones -->

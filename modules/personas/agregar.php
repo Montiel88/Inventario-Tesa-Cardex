@@ -78,9 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $errores      = [];
     $advertencias = [];
 
-    if (empty($cedula)) {
-        $errores[] = "La cédula es obligatoria";
-    } elseif (!validarCedulaEcuador($cedula)) {
+    if ($cedula !== '' && !validarCedulaEcuador($cedula)) {
         $errores[] = "La cédula no es válida. Debe tener 10 dígitos y cumplir el algoritmo ecuatoriano.";
     }
 
@@ -108,23 +106,25 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         _fallo_pers(implode("<br>", $errores), $restore);
     }
 
-    // Check cédula duplicada (prepared)
+    // Check cédula duplicada when one was provided.
     $id_persona = 0;
-    try {
-        $stmtCheck = $conn->prepare("SELECT id FROM personas WHERE cedula = ? LIMIT 1");
-        if (!$stmtCheck) {
-            _fallo_pers("Error preparando verificación de cédula: " . $conn->error, $restore);
-        }
-        $stmtCheck->bind_param('s', $cedula);
-        $stmtCheck->execute();
-        $stmtCheck->store_result();
-        if ($stmtCheck->num_rows > 0) {
+    if ($cedula !== '') {
+        try {
+            $stmtCheck = $conn->prepare("SELECT id FROM personas WHERE cedula = ? LIMIT 1");
+            if (!$stmtCheck) {
+                _fallo_pers("Error preparando verificación de cédula: " . $conn->error, $restore);
+            }
+            $stmtCheck->bind_param('s', $cedula);
+            $stmtCheck->execute();
+            $stmtCheck->store_result();
+            if ($stmtCheck->num_rows > 0) {
+                $stmtCheck->close();
+                _fallo_pers("❌ La cédula $cedula ya está registrada en el sistema. No se puede duplicar.", $restore);
+            }
             $stmtCheck->close();
-            _fallo_pers("❌ La cédula $cedula ya está registrada en el sistema. No se puede duplicar.", $restore);
+        } catch (\Exception $eChk) {
+            _fallo_pers("Error verificando cédula duplicada: " . $eChk->getMessage(), $restore);
         }
-        $stmtCheck->close();
-    } catch (\Exception $eChk) {
-        _fallo_pers("Error verificando cédula duplicada: " . $eChk->getMessage(), $restore);
     }
 
     // Transacción: INSERT persona + notificaciones + logs
@@ -135,7 +135,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         if (!$stmtIns) {
             throw new \Exception("Error preparando INSERT persona: " . $conn->error);
         }
-        $stmtIns->bind_param('ssssss', $cedula, $nombres, $correo, $cargo, $telefono, $observaciones);
+        $cedulaDb = $cedula !== '' ? $cedula : null;
+        $stmtIns->bind_param('ssssss', $cedulaDb, $nombres, $correo, $cargo, $telefono, $observaciones);
         if (!$stmtIns->execute()) {
             throw new \Exception("Error al insertar persona: " . $stmtIns->error);
         }
@@ -143,18 +144,20 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $stmtIns->close();
 
         try {
+            $identificacion = $cedula !== '' ? "cédula {$cedula}" : 'sin cédula';
             registrar_notificacion(
                 $_SESSION['user_id'],
                 'success',
                 '👤 Persona agregada',
-                "Se agregó a {$nombres} (cédula {$cedula})",
+                "Se agregó a {$nombres} ({$identificacion})",
                 "/Inventario-Tesa-Cardex/modules/personas/detalle.php?id=" . $id_persona
             );
         } catch (\Exception $eNotif) { $eNotif = null; }
 
         try {
             require_once '../../includes/logs_functions.php';
-            registrarLog($conn, 'Crear persona', "Cédula: {$cedula}, Nombre: {$nombres}", $_SESSION['user_id']);
+            $identificacion = $cedula !== '' ? $cedula : 'Sin cédula';
+            registrarLog($conn, 'Crear persona', "Cédula: {$identificacion}, Nombre: {$nombres}", $_SESSION['user_id']);
         } catch (\Exception $eLog) { $eLog = null; }
 
         $conn->commit();
@@ -488,7 +491,7 @@ $RESTORE_OBS        = isset($persRestore['observaciones']) ? strval($persRestore
                             <div class="col-md-5">
                                 <label class="form-label" for="cedula">
                                     <i class="fas fa-fingerprint lbl-icon"></i>
-                                    Cédula <span class="text-danger">*</span>
+                                    Cédula <span class="text-muted">(opcional)</span>
                                 </label>
                                 <!-- Wrapper para el indicador de estado -->
                                 <div class="cedula-field-wrap">
@@ -501,8 +504,7 @@ $RESTORE_OBS        = isset($persRestore['observaciones']) ? strval($persRestore
                                            maxlength="10"
                                            inputmode="numeric"
                                            pattern="\d{10}"
-                                           autocomplete="off"
-                                           required>
+                                           autocomplete="off">
                                     <!-- Ícono de estado dentro del input -->
                                     <button type="button" class="cedula-status-icon" id="cedulaStatusIcon" aria-label="Limpiar cédula">
                                         <i class="fas fa-circle-info" style="color:#9ca3af"></i>
@@ -510,11 +512,11 @@ $RESTORE_OBS        = isset($persRestore['observaciones']) ? strval($persRestore
                                 </div>
                                 <!-- Barra de feedback debajo -->
                                 <div class="cedula-feedback idle" id="cedulaFeedback">
-                                    <i class="fas fa-circle-info"></i> Ingresa la cédula para consultar en el SRI
+                                    <i class="fas fa-circle-info"></i> Opcional. Ingresa una cédula para consultar en el SRI
                                 </div>
                                 <small class="text-muted" style="font-size:0.72rem">
                                     <i class="fas fa-circle-info me-1"></i>
-                                    Se consultará el SRI automáticamente al completar los 10 dígitos
+                                    Puedes dejarla vacía si no consta en la fuente; el SRI se consulta al completar 10 dígitos
                                 </small>
                             </div>
 
@@ -838,7 +840,7 @@ const RESTORE_OBS      = <?php echo json_encode($RESTORE_OBS,      JSON_UNESCAPE
 
     function setIdle() {
         feedback.className = 'cedula-feedback idle';
-        feedback.innerHTML = '<i class="fas fa-circle-info"></i> Ingresa la cédula para consultar en el SRI';
+        feedback.innerHTML = '<i class="fas fa-circle-info"></i> Opcional. Ingresa una cédula para consultar en el SRI';
         setIcon('idle');
     }
 
@@ -887,8 +889,7 @@ const RESTORE_OBS      = <?php echo json_encode($RESTORE_OBS,      JSON_UNESCAPE
         const obs       = (inputObs.value || '').trim();
 
         const faltan = [];
-        if (!cedula) faltan.push('La cédula es obligatoria');
-        else if (!/^\d{10}$/.test(cedula)) faltan.push('La cédula debe tener 10 dígitos numéricos');
+        if (cedula && !/^\d{10}$/.test(cedula)) faltan.push('La cédula debe tener 10 dígitos numéricos');
 
         if (!nombres) faltan.push('El nombre es obligatorio');
         else if (nombres.length < 3) faltan.push('El nombre debe tener al menos 3 caracteres');
@@ -917,7 +918,7 @@ const RESTORE_OBS      = <?php echo json_encode($RESTORE_OBS,      JSON_UNESCAPE
 
         // ====== Swal confirmación antes de enviar ======
         let htmlRes = '<div class="text-start">';
-        htmlRes += '<p class="mb-2"><strong>Cédula: </strong><span class="badge bg-purple-200 text-dark" style="background:#e9d5ff">' + __escapeHtmlP(cedula) + '</span></p>';
+        htmlRes += '<p class="mb-2"><strong>Cédula: </strong><span class="badge bg-purple-200 text-dark" style="background:#e9d5ff">' + __escapeHtmlP(cedula || 'Sin cédula') + '</span></p>';
         htmlRes += '<p class="mb-2"><strong>Nombres: </strong>' + __escapeHtmlP(nombres) + '</p>';
         htmlRes += '<p class="mb-2"><strong>Cargo: </strong><span class="badge bg-info text-white">' + __escapeHtmlP(cargo) + '</span></p>';
         if (correo)   htmlRes += '<p class="mb-2 small"><strong>Correo: </strong>' + __escapeHtmlP(correo) + '</p>';

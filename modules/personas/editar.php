@@ -44,7 +44,7 @@ $success = '';
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     
     // Obtener y limpiar datos
-    $cedula = trim($conn->real_escape_string($_POST['cedula']));
+    $cedula = trim($conn->real_escape_string($_POST['cedula'] ?? ''));
     $nombres = trim($conn->real_escape_string($_POST['nombres']));
     $correo = trim($conn->real_escape_string($_POST['correo'] ?? ''));
     $cargo = trim($conn->real_escape_string($_POST['cargo']));
@@ -55,9 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $errores = [];
     $advertencias = [];
     
-    if (empty($cedula)) {
-        $errores[] = "La cédula es obligatoria";
-    } elseif (!preg_match('/^\d{10}$/', $cedula)) {
+    if ($cedula !== '' && !preg_match('/^\d{10}$/', $cedula)) {
         $errores[] = "La cédula debe tener 10 dígitos numéricos";
     }
     
@@ -79,16 +77,21 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     // Si no hay errores, proceder a actualizar
     if (empty($errores)) {
         
-        // Verificar si la cédula ya existe (excepto la actual)
-        $check_sql = "SELECT id FROM personas WHERE cedula = '$cedula' AND id != $id";
-        $check_result = $conn->query($check_sql);
+        // Verificar duplicados solo cuando se proporciona una cédula.
+        $cedulaDuplicada = false;
+        if ($cedula !== '') {
+            $check_sql = "SELECT id FROM personas WHERE cedula = '$cedula' AND id != $id";
+            $check_result = $conn->query($check_sql);
+            $cedulaDuplicada = $check_result && $check_result->num_rows > 0;
+        }
         
-        if ($check_result && $check_result->num_rows > 0) {
+        if ($cedulaDuplicada) {
             $error = "❌ La cédula $cedula ya está registrada en otra persona. No se puede duplicar.";
         } else {
             // Actualizar persona
+            $cedulaSql = $cedula !== '' ? "'$cedula'" : 'NULL';
             $sql = "UPDATE personas SET 
-                    cedula = '$cedula',
+                    cedula = $cedulaSql,
                     nombres = '$nombres',
                     correo = '$correo',
                     cargo = '$cargo',
@@ -165,14 +168,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                         <div class="row">
                             <!-- Cédula -->
                             <div class="col-md-6 mb-3">
-                                <label class="form-label">Cédula <span class="text-danger">*</span></label>
+                                <label class="form-label">Cédula (opcional)</label>
                                 <input type="text" name="cedula" class="form-control" 
-                                       value="<?php echo htmlspecialchars($persona['cedula']); ?>" 
-                                       required 
+                                       value="<?php echo htmlspecialchars($persona['cedula'] ?? ''); ?>"
                                        maxlength="10"
                                        pattern="[0-9]{10}"
                                        title="Ingrese 10 dígitos numéricos">
-                                <small class="text-muted">10 dígitos sin guiones</small>
+                                <small class="text-muted">Déjela vacía si no está disponible; si la ingresa, debe tener 10 dígitos.</small>
                             </div>
                             
                             <!-- Nombres -->

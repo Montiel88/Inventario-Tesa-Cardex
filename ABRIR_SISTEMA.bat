@@ -5,11 +5,11 @@ echo ============================================
 echo.
 echo Abriendo el sistema en tu navegador...
 echo.
-echo URL: https://192.168.100.3/Inventario-Tesa-Cardex/
+echo URL: https://192.168.100.188/Inventario-Tesa-Cardex/
 echo.
 echo ============================================
 timeout /t 2 /nobreak >nul
-start https://192.168.100.3/Inventario-Tesa-Cardex/inicio.html
+start https://192.168.100.188/Inventario-Tesa-Cardex/inicio.html
 echo.
 echo ¡Listo! El sistema se abrió en tu navegador.
 echo.
